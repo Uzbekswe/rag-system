@@ -1,0 +1,4 @@
+[tool.poetry]
+name = "hf-rag-system"
+version = "0.0.0"
+description = ""

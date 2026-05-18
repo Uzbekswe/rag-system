@@ -1,0 +1,5 @@
+# Standard Python artifacts
+__pycache__/
+*.pyc
+.venv/
+data/

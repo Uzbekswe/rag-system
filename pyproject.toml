@@ -1,4 +1,51 @@
-[tool.poetry]
+[project]
 name = "hf-rag-system"
-version = "0.0.0"
-description = ""
+version = "0.1.0"
+description = "HF Knowledge Hub — multi-source RAG over the HuggingFace ecosystem"
+requires-python = ">=3.12"
+dependencies = [
+    # Ingestion
+    "datasets>=2.18",
+    "langchain-text-splitters>=0.2",
+    "trafilatura>=1.9",
+    "beautifulsoup4>=4.12",
+    "markdownify>=0.12",
+    "pymupdf4llm>=0.0.5",
+    "nbformat>=5.9",
+    "simhash>=2.0",
+    # Storage
+    "chromadb>=0.5",
+    "bm25s>=0.1",
+    # Embedding + reranking
+    "sentence-transformers>=3.0",
+    "FlagEmbedding>=1.2",
+    "torch>=2.2",
+    # Generation
+    "google-generativeai>=0.7",
+    # Serving
+    "fastapi>=0.111",
+    "uvicorn>=0.29",
+    "structlog>=24.1",
+    # Evaluation
+    "ragas>=0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-mock>=3.12",
+    "pytest-asyncio>=0.23",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+markers = [
+    "integration: marks tests that hit the network or load real datasets (deselect with -m 'not integration')",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ingestion*", "storage*", "retrieval*", "generation*", "api*", "observability*", "evaluation*"]

@@ -3,3 +3,14 @@ __pycache__/
 *.pyc
 .venv/
 data/
+
+# Test / build caches
+.pytest_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Local environment & editor noise — never commit real .env values
+.env
+.DS_Store
+*.swp

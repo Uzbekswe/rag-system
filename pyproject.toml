@@ -1,4 +1,50 @@
 [tool.poetry]
 name = "hf-rag-system"
-version = "0.0.0"
-description = ""
+version = "0.1.0"
+description = "HF Knowledge Hub — production-grade RAG over the HuggingFace ecosystem"
+authors = ["ML/AI Engineering"]
+readme = "README.md"
+# Application, not a library — Poetry manages deps only, doesn't build a wheel.
+# Avoids maintaining a `packages = [...]` list of every top-level dir.
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.11"
+
+# --- Config & validation -------------------------------------------------
+pydantic = "^2.0"
+pydantic-settings = "^2.0"
+
+# --- Ingestion: loaders --------------------------------------------------
+datasets = ">=2.16"          # m-ric/huggingface_doc (Hub dataset loader)
+trafilatura = ">=1.12"       # HTML main-content extraction (blog, api_ref)
+beautifulsoup4 = ">=4.12"    # structural post-processing of trafilatura output
+markdownify = ">=0.13"       # HTML tables → markdown pipe syntax
+nbformat = ">=5.10"          # Jupyter notebook parsing (cookbook)
+pymupdf4llm = ">=0.0.17"     # PDF → structured markdown (papers, Phase 1.5)
+simhash = ">=2.1"            # near-duplicate chunk detection (§4.9 Level 3)
+
+# --- Chunking ------------------------------------------------------------
+langchain-text-splitters = ">=0.3"  # post-langchain-split package
+
+# --- Embedding & retrieval -----------------------------------------------
+sentence-transformers = ">=3.0"     # bge-m3 inference
+chromadb = ">=0.5"                  # persistent vector store
+bm25s = ">=0.2"                     # 2026 successor to rank-bm25, see §2
+
+# --- Generation ----------------------------------------------------------
+google-genai = ">=1.0"              # Gemini 1.5 Flash (primary LLM) — new SDK, supersedes google-generativeai
+
+# --- Serving -------------------------------------------------------------
+fastapi = ">=0.110"                 # lifespan support, modern dep injection
+uvicorn = {extras = ["standard"], version = ">=0.30"}  # httptools, uvloop, websockets
+
+# --- Observability -------------------------------------------------------
+structlog = ">=24.1"                # structured JSON spans (§7.2)
+
+# --- Evaluation ----------------------------------------------------------
+ragas = ">=0.2"                     # RAGAS 0.2+ has the stable v2 API
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=8.0"
+pytest-asyncio = ">=0.23"

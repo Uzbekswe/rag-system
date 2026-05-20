@@ -89,6 +89,19 @@ class Settings(BaseSettings):
     # If contextual-call failure rate exceeds this, ingestion halts (4.8).
     CONTEXTUAL_RETRIEVAL_MAX_FAILURE_RATE: float = 0.05
 
+    # Backend selection: "vessl_batch" | "ollama" | "gemini"
+    # vessl_batch = production (A100 vLLM offline batch, wired in 4.5c)
+    # ollama      = local dev / CI (requires Ollama running locally)
+    # gemini      = Gemini Flash fallback (high-value sources: paper, api_ref)
+    CONTEXTUAL_RETRIEVAL_BACKEND: str = "vessl_batch"
+
+    # vLLM-specific params (VESSLBatchBackend, proven in 4.5b)
+    CONTEXTUAL_RETRIEVAL_VLLM_MAX_TOKENS: int = 80
+    CONTEXTUAL_RETRIEVAL_VLLM_TEMPERATURE: float = 0.0
+
+    # Ollama endpoint for local dev (OllamaBackend)
+    CONTEXTUAL_RETRIEVAL_LOCAL_URL: str = "http://localhost:11434"
+
     # ---------------------------------------------------------------- #
     # Semantic query cache (Section 5.1)
     # ---------------------------------------------------------------- #

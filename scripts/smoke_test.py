@@ -56,6 +56,14 @@ def _within_tolerance(a: int, b: int, max_count: int) -> bool:
 
 def smoke_hf_docs(limit: int) -> int:
     """Run the hf_docs smoke test. Returns 0 on pass, 1 on failure."""
+    # Phase 4.4: the §4.8 VESSL backend is wired in 4.5c. Until then, force
+    # the contextual-retrieval flag OFF before config loads so loaders run
+    # in pass-through mode. The production default (True) stays correct for
+    # 4.5d onward; this override is removed when smoke_test grows backend
+    # awareness (or a --enable-context CLI flag).
+    import os
+    os.environ["CONTEXTUAL_RETRIEVAL_ENABLED"] = "false"
+
     # Heavy imports deferred so `--help` works without `poetry install`.
     from config import settings
     from ingestion.loaders.hf_docs import load_hf_docs

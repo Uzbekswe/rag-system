@@ -106,6 +106,7 @@ class ChunkMetadata(BaseModel):
     library: str | None = None
     entity_type: str | None = None
     entity_name: str | None = None
+    version: str | None = None        # library version string, e.g. "4.40.0"
     # cookbook
     notebook_path: str | None = None
 

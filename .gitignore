@@ -1,5 +1,25 @@
 # Standard Python artifacts
 __pycache__/
 *.pyc
+*.pyo
 .venv/
+
+# Local data (indexes, databases, downloaded corpora)
 data/
+*.db
+*.parquet
+
+# Secrets — NEVER commit real values
+.env
+.env.local
+.env.*.local
+
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/

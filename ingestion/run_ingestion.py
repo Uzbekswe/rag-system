@@ -5,15 +5,22 @@ Usage:
     python ingestion/run_ingestion.py
     python ingestion/run_ingestion.py --sources hf_docs hf_blog
     python ingestion/run_ingestion.py --sources all --limit 100
+    python ingestion/run_ingestion.py --force              # re-ingest even if already done
+
+Resumability:
+    Each source is skipped if state_db already records chunks for that
+    source_type, unless --force is passed. This makes re-runs idempotent
+    and safe to use as a cron job.
 
 Each source is run in order. If one fails the error is logged and the
 remaining sources still run. Exit code 0 = all succeeded, 1 = any failed.
 
-Stats printed per source and as a final summary row.
+Stats printed per source and as a final summary row with total elapsed time.
 """
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -24,10 +31,34 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 _ALL_SOURCES = ["hf_docs", "hf_blog", "hf_papers", "hf_cookbook", "hf_api_ref"]
 
+# Maps CLI source name → source_type stored in state_db.ingested_documents
+_SOURCE_TYPE = {
+    "hf_docs":     "docs",
+    "hf_blog":     "blog",
+    "hf_papers":   "paper",
+    "hf_cookbook": "cookbook",
+    "hf_api_ref":  "api_ref",
+}
+
+
+def _has_chunks(conn: sqlite3.Connection, source: str) -> bool:
+    """Return True if state_db already has chunks for this source.
+
+    Used by the resumability check: skip a source that was fully ingested
+    in a previous run, unless --force is passed.
+    """
+    source_type = _SOURCE_TYPE[source]
+    n = conn.execute(
+        "SELECT COALESCE(SUM(chunk_count), 0) FROM ingested_documents "
+        "WHERE source_type = ?",
+        (source_type,),
+    ).fetchone()[0]
+    return n > 0
+
 
 def _load_source(
     source: str,
-    conn,
+    conn: sqlite3.Connection,
     chroma,
     bm25,
     limit: int | None,
@@ -60,8 +91,14 @@ def _print_stats(source: str, stats: dict[str, int], elapsed: float) -> None:
     print(f"  elapsed_s:       {elapsed:.1f}")
 
 
-def run(sources: list[str], limit: int | None) -> int:
-    """Run the requested sources sequentially. Returns exit code."""
+def run(sources: list[str], limit: int | None, *, force: bool = False) -> int:
+    """Run the requested sources sequentially. Returns exit code.
+
+    Args:
+        sources: Source names to ingest (from _ALL_SOURCES).
+        limit:   Optional per-source document cap (smoke tests / partial runs).
+        force:   If True, skip the resumability check and re-ingest everything.
+    """
     import os  # noqa: PLC0415
     # Keep contextual retrieval off during bulk ingestion unless explicitly
     # enabled via env — VESSL backend is a separate batch job.
@@ -81,12 +118,24 @@ def run(sources: list[str], limit: int | None) -> int:
     total_ingested = 0
     total_chunks = 0
     total_dedup = 0
+    skipped_sources: list[str] = []
     failed: list[str] = []
+    wall_start = time.time()
 
-    print(f"Starting ingestion: sources={sources}, limit={limit}")
+    print(f"Starting ingestion: sources={sources}, limit={limit}, force={force}")
 
     with state_db.get_conn() as conn:
         for source in sources:
+            # --- Resumability check ---
+            if not force and _has_chunks(conn, source):
+                print(
+                    f"\n[{source}] SKIPPED — already ingested "
+                    f"(pass --force to re-ingest)",
+                    flush=True,
+                )
+                skipped_sources.append(source)
+                continue
+
             print(f"\n[{source}] starting…", flush=True)
             t0 = time.time()
             try:
@@ -105,15 +154,22 @@ def run(sources: list[str], limit: int | None) -> int:
                 )
                 failed.append(source)
 
+    total_elapsed = time.time() - wall_start
+
     print("\n" + "=" * 50)
     print("SUMMARY")
-    print(f"  sources_run:     {len(sources)}")
-    print(f"  sources_failed:  {len(failed)}")
-    print(f"  docs_ingested:   {total_ingested}")
-    print(f"  chunks_written:  {total_chunks}")
-    print(f"  dedup_skipped:   {total_dedup}")
+    print(f"  sources_requested: {len(sources)}")
+    print(f"  sources_skipped:   {len(skipped_sources)}")
+    print(f"  sources_run:       {len(sources) - len(skipped_sources) - len(failed)}")
+    print(f"  sources_failed:    {len(failed)}")
+    print(f"  docs_ingested:     {total_ingested}")
+    print(f"  chunks_written:    {total_chunks}")
+    print(f"  dedup_skipped:     {total_dedup}")
+    print(f"  elapsed_s:         {total_elapsed:.1f}")
+    if skipped_sources:
+        print(f"  skipped_sources:   {', '.join(skipped_sources)}")
     if failed:
-        print(f"  failed_sources:  {', '.join(failed)}")
+        print(f"  failed_sources:    {', '.join(failed)}")
     print("=" * 50)
 
     return 1 if failed else 0
@@ -140,6 +196,16 @@ def main() -> int:
         default=None,
         help="Cap rows per source (smoke tests / partial runs). Default: no limit.",
     )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        default=False,
+        help=(
+            "Re-ingest all requested sources even if state_db already has "
+            "chunks for them. Without this flag, already-ingested sources "
+            "are skipped (resumable by default)."
+        ),
+    )
     args = parser.parse_args()
 
     if args.sources == ["all"]:
@@ -158,7 +224,7 @@ def main() -> int:
             else:
                 sources.append(s)
 
-    return run(sources, args.limit)
+    return run(sources, args.limit, force=args.force)
 
 
 if __name__ == "__main__":

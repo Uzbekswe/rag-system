@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "hf-rag-system"
-version = "0.1.0"
+version = "0.2.0"
 description = "HF Knowledge Hub — production-grade RAG over the HuggingFace ecosystem"
 authors = ["ML/AI Engineering"]
 readme = "README.md"
